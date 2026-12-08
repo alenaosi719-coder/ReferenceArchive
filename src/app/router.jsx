@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, Link } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import PublicOnlyRoute from './PublicOnlyRoute';
 import AppLayout from '../components/layout/AppLayout';
@@ -13,7 +13,7 @@ import RegisterPage from '../pages/RegisterPage';
 
 function Router() {
   return (
-    <BrowserRouter>
+    <HashRouter>
       <Routes>
         {/* Временный маршрут для проверки Layout — только в dev-режиме */}
         {import.meta.env.DEV && (
@@ -65,7 +65,7 @@ function Router() {
         {/* Перенаправление с неизвестных маршрутов */}
         <Route path="*" element={<Navigate to="/projects" replace />} />
       </Routes>
-    </BrowserRouter>
+    </HashRouter>
   );
 }
 
@@ -94,7 +94,7 @@ function PageStub({ title }) {
       <Text c="dimmed" mb="xl">
         Эта страница будет реализована на следующих этапах.
       </Text>
-      <Button component="a" href="/projects" variant="default" radius="sm">
+      <Button component={Link} to="/projects" variant="default" radius="sm">
         Перейти к проектам
       </Button>
     </Paper>

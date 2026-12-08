@@ -11,6 +11,7 @@ import {
   Divider,
 } from '@mantine/core';
 import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { notifications } from '@mantine/notifications';
 import { useAuth } from '../app/AuthProvider';
 import { validateLogin } from '../utils/validation';
@@ -158,7 +159,7 @@ export default function LoginPage() {
 
         {/* Ссылка на регистрацию */}
         <Flex justify="center" mt="lg">
-          <Anchor href="/register" size="sm" c="textMuted">
+          <Anchor component={Link} to="/register" size="sm" c="textMuted">
             Нет аккаунта? Зарегистрироваться
           </Anchor>
         </Flex>
