@@ -1,0 +1,449 @@
+/* ============================================================
+   DevTypographyPage — стили страницы предпросмотра типографики
+   Только для DEV-режима. Не затрагивает глобальную типографику.
+   ============================================================ */
+
+/* -----------------------------------------------------------
+   @font-face declarations
+   ----------------------------------------------------------- */
+
+/* Unbounded — заголовки (variable, wght) */
+@font-face {
+  font-family: 'Unbounded';
+  src: url('../../fonts/unbounded/Unbounded-VariableFont_wght.ttf') format('truetype-variations');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Exo 2 — body (variable, wght) */
+@font-face {
+  font-family: 'Exo2';
+  src: url('../../fonts/exo2/Exo2-VariableFont_wght.ttf') format('truetype-variations');
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* IBM Plex Sans — body (variable, wdth + wght) */
+@font-face {
+  font-family: 'IBMPlexSans';
+  src: url('../../fonts/ibm-plex-sans/IBMPlexSans-VariableFont_wdth,wght.ttf') format('truetype-variations');
+  font-weight: 100 700;
+  font-stretch: 75% 100%;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Russo One — заголовки (статический) */
+@font-face {
+  font-family: 'RussoOne';
+  src: url('../../fonts/russo-one/RussoOne-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* -----------------------------------------------------------
+   Page layout
+   ----------------------------------------------------------- */
+
+.typo-preview {
+  background-color: var(--ra-bg-main);
+  min-height: 100%;
+  padding: 32px 24px;
+}
+
+.typo-columns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+}
+
+@media (max-width: 1024px) {
+  .typo-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+.typo-variant {
+  border: 1px solid var(--ra-border-default);
+  border-radius: 8px;
+  padding: 24px;
+  overflow: hidden;
+}
+
+.typo-variant-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ra-text-muted);
+  margin-bottom: 20px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ra-border-subtle);
+}
+
+/* -----------------------------------------------------------
+   Variant A — Unbounded + IBM Plex Sans
+   ----------------------------------------------------------- */
+
+.typo-a {
+  font-family: 'IBMPlexSans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.typo-a .heading {
+  font-family: 'Unbounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.typo-a .heading-xl {
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--ra-text-primary);
+}
+
+.typo-a .heading-lg {
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  color: var(--ra-text-primary);
+}
+
+.typo-a .heading-md {
+  font-weight: 600;
+  font-size: 18px;
+  line-height: 1.3;
+  color: var(--ra-text-primary);
+}
+
+.typo-a .heading-sm {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--ra-text-primary);
+}
+
+.typo-a .app-title {
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.02em;
+  color: var(--ra-text-primary);
+}
+
+.typo-a .subtitle {
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ra-text-secondary);
+}
+
+.typo-a .card-title {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ra-text-primary);
+}
+
+.typo-a .meta {
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ra-text-muted);
+}
+
+.typo-a .note {
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ra-text-secondary);
+}
+
+.typo-a .color-hex {
+  font-weight: 500;
+  font-size: 12px;
+  font-family: 'IBMPlexSans', monospace;
+  letter-spacing: 0.04em;
+  color: var(--ra-accent-secondary);
+}
+
+/* -----------------------------------------------------------
+   Variant B — Russo One + Exo 2
+   ----------------------------------------------------------- */
+
+.typo-b {
+  font-family: 'Exo2', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.typo-b .heading {
+  font-family: 'RussoOne', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.typo-b .heading-xl {
+  font-weight: 400;
+  font-size: 36px;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ra-text-primary);
+}
+
+.typo-b .heading-lg {
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--ra-text-primary);
+}
+
+.typo-b .heading-md {
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.2;
+  color: var(--ra-text-primary);
+}
+
+.typo-b .heading-sm {
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ra-text-primary);
+}
+
+.typo-b .app-title {
+  font-weight: 400;
+  font-size: 22px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ra-text-primary);
+}
+
+.typo-b .subtitle {
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ra-text-secondary);
+}
+
+.typo-b .card-title {
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--ra-text-primary);
+}
+
+.typo-b .meta {
+  font-weight: 500;
+  font-size: 10px;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ra-text-muted);
+}
+
+.typo-b .note {
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ra-text-secondary);
+}
+
+.typo-b .color-hex {
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--ra-accent-secondary);
+}
+
+/* -----------------------------------------------------------
+   Variant C — Unbounded + IBM Plex Sans (alt)
+   ----------------------------------------------------------- */
+
+.typo-c {
+  font-family: 'IBMPlexSans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.typo-c .heading {
+  font-family: 'Unbounded', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.typo-c .heading-xl {
+  font-weight: 800;
+  font-size: 38px;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--ra-text-primary);
+}
+
+.typo-c .heading-lg {
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: var(--ra-text-primary);
+}
+
+.typo-c .heading-md {
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--ra-text-primary);
+}
+
+.typo-c .heading-sm {
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--ra-text-primary);
+}
+
+.typo-c .app-title {
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: 0.01em;
+  color: var(--ra-text-primary);
+}
+
+.typo-c .subtitle {
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ra-text-secondary);
+}
+
+.typo-c .card-title {
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ra-text-primary);
+}
+
+.typo-c .meta {
+  font-weight: 400;
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ra-text-muted);
+}
+
+.typo-c .note {
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ra-text-secondary);
+}
+
+.typo-c .color-hex {
+  font-weight: 600;
+  font-size: 13px;
+  font-family: 'IBMPlexSans', monospace;
+  letter-spacing: 0.06em;
+  color: var(--ra-accent-secondary);
+}
+
+/* -----------------------------------------------------------
+   Shared layout inside each variant
+   ----------------------------------------------------------- */
+
+.typo-section {
+  margin-bottom: 24px;
+}
+
+.typo-section-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ra-text-muted);
+  margin-bottom: 8px;
+}
+
+.typo-divider {
+  height: 1px;
+  background-color: var(--ra-border-subtle);
+  margin: 20px 0;
+}
+
+.typo-card-row {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.typo-card {
+  flex: 1;
+  min-width: 140px;
+  border: 1px solid var(--ra-border-default);
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.typo-card-preview {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.typo-card-preview-1 {
+  background-color: #1a1a1e;
+}
+
+.typo-card-preview-2 {
+  background-color: #1e1a1a;
+}
+
+.typo-element-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.typo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid var(--ra-accent-primary);
+  border-radius: 6px;
+  background-color: var(--ra-accent-primary);
+  color: var(--ra-text-primary);
+  white-space: nowrap;
+}
+
+.typo-input {
+  flex: 1;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  border: 1px solid var(--ra-border-default);
+  border-radius: 6px;
+  background-color: var(--ra-bg-surface);
+  color: var(--ra-text-secondary);
+}
+
+.typo-palette {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.typo-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid var(--ra-border-default);
+}

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Setup Test References</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Exo2', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0B0B0E;
+      color: #F2EEF2;
+      padding: 24px;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    h1 { font-family: 'RussoOne', sans-serif; font-size: 24px; margin-bottom: 16px; }
+    p { margin: 0 0 12px; color: #B6ADB7; line-height: 1.5; }
+    #results { margin: 20px 0; }
+    .result-item {
+      background: #17151A;
+      border: 1px solid #39313D;
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .result-item.success { border-left: 3px solid #82BFA5; }
+    .result-item.error { border-left: 3px solid #D96878; }
+    .result-item.info { border-left: 3px solid #B8D8EC; }
+    .result-item strong { color: #F2EEF2; }
+    .result-item span { color: #827984; word-break: break-all; }
+    #actions { margin-top: 24px; }
+    button {
+      background: #641E35;
+      color: #F2EEF2;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      font-family: 'Exo2', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+    button:hover { background: #87334D; }
+    button:disabled { background: #39313D; cursor: not-allowed; }
+    button.danger { background: #D96878; }
+    button.danger:hover { background: #e88; }
+    #status { margin-top: 16px; font-size: 13px; color: #B8D8EC; }
+  </style>
+</head>
+<body>
+  <h1>Создание тестовых референсов</h1>
+  <p>
+    Этот скрипт создаёт тестового пользователя, проект с разделом и три референса
+    в <strong>тестовой базе данных</strong> (reference-archive-tests).
+  </p>
+  <p>
+    Все данные имеют префикс <strong>TEST:</strong> и легко идентифицируются.
+    Production-база данных остаётся нетронутой.
+  </p>
+  <div id="results"></div>
+  <div id="actions"></div>
+  <div id="status"></div>
+
+  <script type="module">
+    // =====================================================================
+    // Импорт сервисов — setTestMode() должен сработать ДО любого вызова
+    // =====================================================================
+    import { setTestMode, initDB, getDBName, TEST_DB_NAME } from '../src/db/database.js';
+    import { register, login, logout, restoreSession } from '../src/services/authService.js';
+    import ProjectService from '../src/services/projectService.js';
+    import ReferenceService from '../src/services/referenceService.js';
+    import UserRepository from '../src/repositories/userRepository.js';
+
+    // =====================================================================
+    // Включение тестового режима
+    // =====================================================================
+    setTestMode();
+
+    // =====================================================================
+    // Утилиты
+    // =====================================================================
+    const results = document.getElementById('results');
+    const actions = document.getElementById('actions');
+    const status = document.getElementById('status');
+
+    let testData = {};
+
+    function addResult(text, type = 'info') {
+      const div = document.createElement('div');
+      div.className = `result-item ${type}`;
+      div.innerHTML = text;
+      results.appendChild(div);
+    }
+
+    function setTestUserIds(userId, projectId, sectionId, refIds) {
+      testData.userId = userId;
+      testData.projectId = projectId;
+      testData.sectionId = sectionId;
+      testData.refIds = refIds;
+    }
+
+    function clearTestSession() {
+      const testSessionKey = 'reference-archive-test-session';
+      localStorage.removeItem(testSessionKey);
+    }
+
+    // =====================================================================
+    // Создание тестового изображения через Canvas API
+    // =====================================================================
+    function createTestImage(width, height, bgColor, label) {
+      return new Promise((resolve) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+
+        // Фон
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, width, height);
+
+        // Геометрические элементы
+        ctx.fillStyle = 'rgba(255,255,255,0.25)';
+        ctx.beginPath();
+        ctx.arc(width / 2, height / 2, Math.min(width, height) / 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(width / 4, height / 4, width / 2, height / 2);
+
+        // Подпись
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(label, width / 2, height / 2 + 30);
+
+        canvas.toBlob((blob) => resolve(blob), 'image/png');
+      });
+    }
+
+    // =====================================================================
+    // Создание данных
+    // =====================================================================
+    async function createTestData() {
+      results.innerHTML = '';
+      status.textContent = 'Создание данных…';
+
+      const timestamp = Date.now();
+      const email = `test-ref-${timestamp}@example.com`;
+
+      try {
+        // 1. Регистрация тестового пользователя
+        addResult('<strong>1. Регистрация пользователя</strong>');
+        const user = await register({
+          name: `TEST: User ${timestamp}`,
+          email,
+          password: 'testpass123',
+        });
+        addResult(`<strong>Name:</strong> ${user.name}<br><strong>Email:</strong> ${user.email}<br><strong>ID:</strong> <span>${user.id}</span>`, 'success');
+
+        // 2. Вход (сессия сохраняется в localStorage)
+        addResult('<strong>2. Вход в систему</strong>');
+        await login({ email, password: 'testpass123' });
+        addResult('Сессия создана', 'success');
+
+        // 3. Создание проекта + раздела
+        addResult('<strong>3. Создание проекта и раздела</strong>');
+        const projectData = await ProjectService.createProjectWithSection({
+          userId: user.id,
+          projectName: 'TEST: References',
+          sectionName: 'Общий',
+        });
+        testData.userId = user.id;
+        testData.projectId = projectData.project.id;
+        testData.sectionId = projectData.section.id;
+        addResult(`<strong>Project ID:</strong> <span>${projectData.project.id}</span><br><strong>Section ID:</strong> <span>${projectData.section.id}</span>`, 'success');
+
+        // 4. Создание трёх изображений
+        addResult('<strong>4. Создание тестовых изображений</strong>');
+        const images = await Promise.all([
+          createTestImage(300, 400, '#641E35', 'Vertical 3:4'),
+          createTestImage(300, 300, '#B8D8EC', 'Square 1:1'),
+          createTestImage(400, 300, '#82BFA5', 'Landscape 4:3'),
+        ]);
+        addResult(`Создано 3 PNG изображения (${images[0].size}B, ${images[1].size}B, ${images[2].size}B)`, 'success');
+
+        // 5. Создание трёх референсов
+        addResult('<strong>5. Создание референсов</strong>');
+        const refIds = [];
+
+        for (let i = 0; i < images.length; i++) {
+          const labels = ['TEST: Vertical Image', 'TEST: Square Image', 'TEST: Landscape Image'];
+          const ref = await ReferenceService.createReference(
+            {
+              image: images[i],
+              title: labels[i],
+              projectId: projectData.project.id,
+              sectionId: projectData.section.id,
+              note: `Тестовое изображение: ${labels[i]}`,
+            },
+            user.id,
+          );
+          refIds.push(ref.id);
+          addResult(`<strong>#${i + 1}:</strong> ${ref.title} (ID: <span>${ref.id}</span>)`, 'success');
+        }
+
+        setTestUserIds(user.id, projectData.project.id, projectData.section.id, refIds);
+        addResult('<strong>✓ Все данные успешно созданы!</strong>', 'success');
+        status.textContent = `Данные готовы. userId=${user.id.substring(0, 12)}... projectId=${projectData.project.id.substring(0, 12)}...`;
+
+      } catch (e) {
+        addResult(`<strong>Ошибка:</strong> ${e.message}<br><strong>Stack:</strong> <span>${e.stack}</span>`, 'error');
+        status.textContent = 'Ошибка при создании данных.';
+      }
+    }
+
+    // =====================================================================
+    // Очистка данных
+    // =====================================================================
+    async function cleanup() {
+      if (getDBName() !== TEST_DB_NAME) {
+        addResult('<strong>Ошибка cleanup:</strong> только в тестовом режиме', 'error');
+        return;
+      }
+
+      if (!testData.userId || !testData.projectId) {
+        addResult('<strong>Ошибка cleanup:</strong> нет созданных данных', 'error');
+        return;
+      }
+
+      // Проверяем принадлежность проекта
+      const db = await initDB();
+      const project = await db.get('projects', testData.projectId);
+      if (!project || project.userId !== testData.userId) {
+        addResult('<strong>Ошибка cleanup:</strong> проект не найден или не принадлежит тестовому пользователю', 'error');
+        return;
+      }
+
+      try {
+        addResult('<strong>Очистка: удаление проекта каскадно</strong>');
+        await ProjectService.deleteProjectCascade(testData.projectId, testData.userId);
+        addResult('Проект, разделы и референсы удалены', 'success');
+
+        // Проверяем отсутствие других проектов
+        const remainingProjects = await db.getAllFromIndex('projects', 'userId', testData.userId);
+        if (remainingProjects.length === 0) {
+          addResult('<strong>Удаление тестового пользователя</strong>');
+          await UserRepository.delete(testData.userId, testData.userId);
+          addResult('Тестовый пользователь удалён', 'success');
+        } else {
+          addResult(`${remainingProjects.length} проект(ов) осталось — пользователь не удалён`, 'info');
+        }
+
+        clearTestSession();
+        logout();
+        addResult('<strong>✓ Очистка завершена</strong>', 'success');
+        status.textContent = 'Тестовые данные удалены.';
+
+      } catch (e) {
+        addResult(`<strong>Ошибка cleanup:</strong> ${e.message}`, 'error');
+        status.textContent = 'Ошибка при очистке.';
+      }
+    }
+
+    // =====================================================================
+    // Инициализация UI
+    // =====================================================================
+    actions.innerHTML = `
+      <button id="createBtn">Создать тестовые данные</button>
+      <button id="cleanupBtn" class="danger" disabled>Удалить тестовые данные</button>
+    `;
+
+    document.getElementById('createBtn').addEventListener('click', createTestData);
+    document.getElementById('cleanupBtn').addEventListener('click', cleanup);
+
+    function updateButtons(created) {
+      document.getElementById('createBtn').disabled = created;
+      document.getElementById('cleanupBtn').disabled = !created;
+    }
+
+    // Проверяем, есть ли уже созданные данные
+    async function checkExisting() {
+      try {
+        const sessionKey = 'reference-archive-test-session';
+        const userId = localStorage.getItem(sessionKey);
+        if (!userId) return;
+
+        const db = await initDB();
+        const projects = await db.getAllFromIndex('projects', 'userId', userId);
+        const testProject = projects.find(p => p.name.startsWith('TEST:'));
+
+        if (testProject) {
+          setTestUserIds(userId, testProject.id, null, []);
+          updateButtons(true);
+          addResult('<strong>Найдены существующие тестовые данные</strong>', 'info');
+          addResult(`Project: ${testProject.name} (ID: <span>${testProject.id}</span>)`, 'info');
+        }
+      } catch {
+        // Игнорируем ошибки при проверке
+      }
+    }
+
+    checkExisting();
+    addResult('<div class="result-item info"><strong>Готово.</strong> Нажмите «Создать тестовые данные» для начала.</div>');
+  </script>
+</body>
+</html>

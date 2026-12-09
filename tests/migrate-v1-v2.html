@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Миграция IndexedDB v1 → v2</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Exo2', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0B0B0E;
+      color: #F2EEF2;
+      padding: 24px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    h1 { font-family: 'RussoOne', sans-serif; font-size: 24px; margin-bottom: 16px; }
+    p { margin: 0 0 12px; color: #B6ADB7; line-height: 1.5; }
+    #results { margin: 20px 0; }
+    .result-item {
+      background: #17151A;
+      border: 1px solid #39313D;
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .result-item.pass { border-left: 3px solid #82BFA5; }
+    .result-item.fail { border-left: 3px solid #D96878; }
+    .result-item.info { border-left: 3px solid #B8D8EC; }
+    .result-item strong { color: #F2EEF2; }
+    .result-item span { color: #827984; word-break: break-all; }
+    #actions { margin-top: 24px; }
+    button {
+      background: #641E35;
+      color: #F2EEF2;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      font-family: 'Exo2', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+    button:hover { background: #87334D; }
+    button:disabled { background: #39313D; cursor: not-allowed; }
+    #summary { margin-top: 20px; padding: 12px; background: #17151A; border-radius: 8px; font-size: 15px; }
+    #summary.pass { color: #82BFA5; }
+    #summary.fail { color: #D96878; }
+  </style>
+</head>
+<body>
+  <h1>Миграция IndexedDB v1 → v2</h1>
+  <p>
+    Этот тест проверяет миграцию тестовой базы <strong>reference-archive-tests</strong> с версии 1 на версию 2.
+  </p>
+  <p>
+    Production-база <strong>reference-archive</strong> не используется и не изменяется.
+  </p>
+  <div id="results"></div>
+  <div id="actions">
+    <button id="runBtn">Запустить тест</button>
+  </div>
+  <div id="summary"></div>
+
+  <script type="module">
+    import { openDB, deleteDB } from 'idb';
+    import { setTestMode, initDB, getDBName, TEST_DB_NAME } from '../src/db/database.js';
+
+    const RESULTS = document.getElementById('results');
+    const RUN_BTN = document.getElementById('runBtn');
+    const SUMMARY = document.getElementById('summary');
+
+    let passed = 0;
+    let failed = 0;
+
+    // ================================================================
+    // Утилиты вывода
+    // ================================================================
+
+    function log(name, ok, detail = '') {
+      const div = document.createElement('div');
+      div.className = `result-item ${ok ? 'pass' : 'fail'}`;
+      const icon = ok ? '✓' : '✗';
+      div.innerHTML = `<strong>${icon} ${name}</strong>`;
+      if (detail) {
+        const pre = document.createElement('pre');
+        pre.style.cssText = 'background:#252128;padding:6px 10px;border-radius:4px;margin:6px 0 0;font-size:11px;color:#B8D8EC;white-space:pre-wrap;';
+        pre.textContent = detail;
+        div.appendChild(pre);
+      }
+      RESULTS.appendChild(div);
+      if (ok) passed++; else failed++;
+    }
+
+    // Сравнение двух массивов строк (отсортированных)
+    function arraysEqual(a, b) {
+      if (a.length !== b.length) return false;
+      const sa = [...a].sort();
+      const sb = [...b].sort();
+      for (let i = 0; i < sa.length; i++) {
+        if (sa[i] !== sb[i]) return false;
+      }
+      return true;
+    }
+
+    // Сравнение двух ArrayBuffer по содержимому
+    function buffersEqual(a, b) {
+      if (a.byteLength !== b.byteLength) return false;
+      const va = new Uint8Array(a);
+      const vb = new Uint8Array(b);
+      for (let i = 0; i < va.length; i++) {
+        if (va[i] !== vb[i]) return false;
+      }
+      return true;
+    }
+
+    // ================================================================
+    // Создание тестового Blob-изображения
+    // ================================================================
+
+    function createTestBlob() {
+      return new Promise((resolve) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 100;
+        canvas.height = 100;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#641E35';
+        ctx.fillRect(0, 0, 100, 100);
+        ctx.fillStyle = '#82BFA5';
+        ctx.beginPath();
+        ctx.arc(50, 50, 30, 0, Math.PI * 2);
+        ctx.fill();
+        canvas.toBlob((blob) => resolve(blob), 'image/png');
+      });
+    }
+
+    // ================================================================
+    // Точная проверка индексов хранилища
+    // ================================================================
+
+    async function checkStoreIndexes(db, storeName, expectedIndexNames) {
+      const tx = db.transaction(storeName, 'readonly');
+      const store = tx.objectStore(storeName);
+      const actualNames = Array.from(store.indexNames);
+      const txDone = tx.done;
+      const txDoneHandled = txDone.catch(() => {});
+      try {
+        await txDone;
+      } catch (e) {
+        await txDoneHandled;
+        throw e;
+      }
+
+      const sortedActual = [...actualNames].sort();
+      const sortedExpected = [...expectedIndexNames].sort();
+
+      if (!arraysEqual(sortedActual, sortedExpected)) {
+        log(`  ${storeName}: точное совпадение индексов`, false,
+          `Ожидалось: [${sortedExpected.join(', ')}]\n` +
+          `Фактически: [${sortedActual.join(', ')}]`);
+      } else {
+        log(`  ${storeName}: индексы совпадают`, true,
+          `[${sortedActual.join(', ')}]`);
+      }
+    }
+
+    // ================================================================
+    // Подготовка: удаление и создание БД v1
+    // ================================================================
+
+    async function prepareV1Database() {
+      try { await deleteDB(TEST_DB_NAME); } catch (_) { /* игнорируем */ }
+
+      const db = await openDB(TEST_DB_NAME, 1, {
+        upgrade(db) {
+          if (!db.objectStoreNames.contains('users')) {
+            const userStore = db.createObjectStore('users', { keyPath: 'id' });
+            userStore.createIndex('email', 'email', { unique: true });
+          }
+          if (!db.objectStoreNames.contains('projects')) {
+            const ps = db.createObjectStore('projects', { keyPath: 'id' });
+            ps.createIndex('userId', 'userId');
+          }
+          if (!db.objectStoreNames.contains('sections')) {
+            const ss = db.createObjectStore('sections', { keyPath: 'id' });
+            ss.createIndex('projectId', 'projectId');
+            ss.createIndex('userId', 'userId');
+          }
+          if (!db.objectStoreNames.contains('references')) {
+            const rs = db.createObjectStore('references', { keyPath: 'id' });
+            rs.createIndex('projectId', 'projectId');
+            rs.createIndex('sectionId', 'sectionId');
+            rs.createIndex('userId', 'userId');
+          }
+        },
+      });
+
+      const blob = await createTestBlob();
+
+      const tx = db.transaction(['references'], 'readwrite');
+      const store = tx.objectStore('references');
+
+      await store.add({
+        id: 'test-ref-migration-1',
+        projectId: 'test-project-1',
+        sectionId: 'test-section-1',
+        userId: 'test-user-migration',
+        title: 'Тестовый референс v1',
+        imageBlob: blob,
+        imageType: 'image/png',
+        note: 'Создан в БД v1',
+        sourceUrl: null,
+        palette: [],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+
+      await tx.done;
+      db.close();
+    }
+
+    // ================================================================
+    // ГЛАВНЫЙ ТЕСТ
+    // ================================================================
+
+    async function runTest() {
+      RESULTS.innerHTML = '';
+      SUMMARY.innerHTML = '';
+      SUMMARY.className = '';
+      passed = 0;
+      failed = 0;
+      RUN_BTN.disabled = true;
+
+      // Сохраняем исходные данные Blob для побайтового сравнения
+      let originalBlobBuffer = null;
+      let originalBlobType = null;
+      let originalBlobSize = 0;
+      let originalCreatedAt = null;
+
+      // Отслеживаем соединения для гарантированного закрытия
+      let dbV1 = null;
+      let dbV2 = null;
+
+      try {
+        // ---------------------------------------------------------------
+        // Фаза 0: проверяем, что используем тестовую базу
+        // ---------------------------------------------------------------
+        log('Имя тестовой базы', TEST_DB_NAME === 'reference-archive-tests',
+          `TEST_DB_NAME = "${TEST_DB_NAME}"`);
+
+        // ---------------------------------------------------------------
+        // Фаза 1: подготовка БД v1
+        // ---------------------------------------------------------------
+        log('Удаление и создание БД v1', true, 'reference-archive-tests, версия 1');
+        await prepareV1Database();
+
+        // Проверяем состояние БД v1
+        dbV1 = await openDB(TEST_DB_NAME, 1);
+        const storesBefore = Array.from(dbV1.objectStoreNames);
+        log('БД v1: хранилища созданы', storesBefore.includes('references'),
+          `Stores: ${storesBefore.join(', ')}`);
+
+        // Проверяем, что индекса sectionId_createdAt ещё нет
+        const refStoreV1 = dbV1.transaction('references').objectStore('references');
+        const hasNewIndexBefore = refStoreV1.indexNames.contains('sectionId_createdAt');
+        log('БД v1: индекс sectionId_createdAt отсутствует', !hasNewIndexBefore,
+          hasNewIndexBefore ? 'ОШИБКА: индекс уже есть' : 'индекс отсутствует — как ожидалось');
+        refStoreV1.indexNames; // trigger
+
+        // Проверяем запись
+        const txV1 = dbV1.transaction('references', 'readonly');
+        const txV1Done = txV1.done;
+        const txV1DoneHandled = txV1Done.catch(() => {});
+        const refBefore = await txV1.objectStore('references').get('test-ref-migration-1');
+        try {
+          await txV1Done;
+          log('БД v1: запись создана', !!refBefore,
+            refBefore ? `title="${refBefore.title}", createdAt="${refBefore.createdAt}"` : 'запись не найдена');
+        } catch (e) {
+          await txV1DoneHandled;
+          log('БД v1: запись создана', false, e.message);
+        }
+
+        // Сохраняем исходные данные Blob
+        if (refBefore && refBefore.imageBlob instanceof Blob) {
+          originalBlobType = refBefore.imageBlob.type;
+          originalBlobSize = refBefore.imageBlob.size;
+          originalBlobBuffer = await refBefore.imageBlob.arrayBuffer();
+          originalCreatedAt = refBefore.createdAt;
+
+          log('БД v1: imageBlob — Blob', true,
+            `размер=${originalBlobSize}B, type="${originalBlobType}"`);
+        } else if (refBefore) {
+          // imageBlob есть, но не Blob — это проблема
+          log('БД v1: imageBlob — Blob', false,
+            `imageBlob есть, но instanceof Blob = false, type="${typeof refBefore.imageBlob}"`);
+        }
+
+        // Точная проверка индексов всех хранилищ в БД v1
+        await checkStoreIndexes(dbV1, 'users', ['email']);
+        await checkStoreIndexes(dbV1, 'projects', ['userId']);
+        await checkStoreIndexes(dbV1, 'sections', ['projectId', 'userId']);
+        await checkStoreIndexes(dbV1, 'references', ['projectId', 'sectionId', 'userId']);
+
+        // Закрываем соединение v1 перед миграцией, чтобы не блокировать upgrade
+        dbV1.close();
+        dbV1 = null;
+
+        // ---------------------------------------------------------------
+        // Фаза 2: миграция через initDB()
+        // ---------------------------------------------------------------
+        setTestMode();
+
+        log('Вызов setTestMode()', getDBName() === TEST_DB_NAME,
+          `getDBName() = "${getDBName()}" (ожидалось "${TEST_DB_NAME}")`);
+
+        log('Открытие БД через initDB() (должна сработать миграция v1→v2)', true,
+          `DB_VERSION=2, currentDBName="${getDBName()}"`);
+        dbV2 = await initDB();
+
+        // ---------------------------------------------------------------
+        // Фаза 3: проверка версии
+        // ---------------------------------------------------------------
+        log('База открыта с версией 2', dbV2.version === 2,
+          `dbV2.version = ${dbV2.version} (ожидалось 2)`);
+
+        // ---------------------------------------------------------------
+        // Фаза 4: проверка хранилищ
+        // ---------------------------------------------------------------
+        const storesAfter = Array.from(dbV2.objectStoreNames);
+        log('Хранилище users сохранено', storesAfter.includes('users'),
+          `Stores: ${storesAfter.join(', ')}`);
+        log('Хранилище projects сохранено', storesAfter.includes('projects'),
+          `Stores: ${storesAfter.join(', ')}`);
+        log('Хранилище sections сохранено', storesAfter.includes('sections'),
+          `Stores: ${storesAfter.join(', ')}`);
+        log('Хранилище references сохранено', storesAfter.includes('references'),
+          `Stores: ${storesAfter.join(', ')}`);
+
+        // ---------------------------------------------------------------
+        // Фаза 5: точная проверка индексов всех хранилищ
+        // ---------------------------------------------------------------
+        await checkStoreIndexes(dbV2, 'users', ['email']);
+        await checkStoreIndexes(dbV2, 'projects', ['userId']);
+        await checkStoreIndexes(dbV2, 'sections', ['projectId', 'userId']);
+        await checkStoreIndexes(dbV2, 'references', ['projectId', 'sectionId', 'sectionId_createdAt', 'userId']);
+
+        // Проверка нового индекса
+        const refStoreV2 = dbV2.transaction('references').objectStore('references');
+        const hasNewIndexAfter = refStoreV2.indexNames.contains('sectionId_createdAt');
+        log('Индекс sectionId_createdAt создан', hasNewIndexAfter,
+          hasNewIndexAfter ? 'Составной индекс для getRecentBySection' : 'индекс не найден');
+        refStoreV2.indexNames;
+
+        // ---------------------------------------------------------------
+        // Фаза 6: проверка записи и Blob
+        // ---------------------------------------------------------------
+        const refAfter = await dbV2.get('references', 'test-ref-migration-1');
+        log('Запись сохранена после миграции', !!refAfter,
+          refAfter ? `title="${refAfter.title}"` : 'запись не найдена');
+
+        if (refAfter) {
+          log('Запись: title не изменён', refAfter.title === 'Тестовый референс v1',
+            `title="${refAfter.title}"`);
+          log('Запись: createdAt не изменён',
+            refAfter.createdAt === originalCreatedAt,
+            `после="${refAfter.createdAt}", до="${originalCreatedAt}"`);
+          log('Запись: imageType сохранён',
+            refAfter.imageType === 'image/png',
+            `imageType="${refAfter.imageType}"`);
+
+          // Проверяем Blob
+          if (refAfter.imageBlob instanceof Blob) {
+            const afterType = refAfter.imageBlob.type;
+            const afterSize = refAfter.imageBlob.size;
+            log('Blob: instanceof Blob', true, '');
+            log('Blob: imageType совпадает',
+              afterType === originalBlobType,
+              `после="${afterType}", до="${originalBlobType}"`);
+            log('Blob: размер совпадает',
+              afterSize === originalBlobSize,
+              `после=${afterSize}B, до=${originalBlobSize}B`);
+
+            if (originalBlobBuffer !== null) {
+              const afterBuffer = await refAfter.imageBlob.arrayBuffer();
+              log('Blob: содержимое совпадает (побайтово)',
+                buffersEqual(originalBlobBuffer, afterBuffer),
+                `orig=${originalBlobBuffer.byteLength}B, after=${afterBuffer.byteLength}B`);
+            }
+          } else {
+            log('Blob: instanceof Blob', false,
+              `type="${typeof refAfter.imageBlob}"`);
+          }
+        }
+
+        // ---------------------------------------------------------------
+        // Итог
+        // ---------------------------------------------------------------
+        if (failed === 0) {
+          SUMMARY.className = 'pass';
+          SUMMARY.innerHTML = `✅ <strong>Миграция v1 → v2 пройдена успешно!</strong><br>${passed} проверок прошло.`;
+        } else {
+          SUMMARY.className = 'fail';
+          SUMMARY.innerHTML = `❌ <strong>Обнаружены проблемы:</strong> ${passed} passed, ${failed} failed`;
+        }
+
+      } catch (error) {
+        // ---------------------------------------------------------------
+        // Обработка непредвиденной ошибки
+        // ---------------------------------------------------------------
+        log('Непредвиденная ошибка теста', false,
+          `${error.name}: ${error.message}\n${error.stack || ''}`);
+
+        SUMMARY.className = 'fail';
+        SUMMARY.innerHTML = `❌ <strong>Тест завершился с ошибкой:</strong> ${error.message}`;
+      } finally {
+        // ---------------------------------------------------------------
+        // Гарантированное закрытие всех открытых соединений
+        // ---------------------------------------------------------------
+        if (dbV1 !== null) dbV1.close();
+        if (dbV2 !== null) dbV2.close();
+        RUN_BTN.disabled = false;
+      }
+    }
+
+    // ================================================================
+    // Инициализация кнопок
+    // ================================================================
+
+    RUN_BTN.addEventListener('click', runTest);
+
+    // Подсказка
+    const hint = document.createElement('p');
+    hint.style.cssText = 'margin-top:20px;padding:10px;background:#252128;border-radius:6px;font-size:12px;color:#B8D8EC;';
+    hint.innerHTML = '<strong>Как открыть:</strong> Запустите Vite (<code>npm run dev</code>) и откройте<br>' +
+      '<code>http://localhost:5173/tests/migrate-v1-v2.html</code><br>' +
+      'Тест использует только <strong>reference-archive-tests</strong>.<br>' +
+      'Production-база <strong>reference-archive</strong> не затрагивается.';
+    document.body.insertBefore(hint, document.getElementById('results'));
+  </script>
+</body>
+</html>

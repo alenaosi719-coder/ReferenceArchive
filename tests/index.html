@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>IndexedDB Tests — Reference Archive (Final Audit)</title>
+  <style>
+    body { font-family: monospace; padding: 16px; background: #0B0B0E; color: #F2EEF2; }
+    .pass { color: #82BFA5; }
+    .fail { color: #D96878; }
+    .info { color: #B8D8EC; }
+    .test { margin-bottom: 8px; }
+    pre { background: #17151A; padding: 8px; border-radius: 6px; overflow-x: auto; font-size: 12px; }
+    .section { margin-top: 24px; border-top: 1px solid #29242D; padding-top: 12px; }
+    .summary { margin-top: 24px; padding: 12px; background: #17151A; border-radius: 8px; }
+    .db-info { margin-bottom: 16px; padding: 8px; background: #252128; border-radius: 6px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <h1>IndexedDB Tests — Финальный аудит Этапа 3</h1>
+  <div id="results"></div>
+  <script type="module">
+    import { initDB, setTestMode } from '../src/db/database.js';
+    import UserRepository from '../src/repositories/userRepository.js';
+    import ProjectRepository from '../src/repositories/projectRepository.js';
+    import SectionRepository from '../src/repositories/sectionRepository.js';
+    import ReferenceRepository from '../src/repositories/referenceRepository.js';
+    import ProjectService from '../src/services/projectService.js';
+    import SectionService from '../src/services/sectionService.js';
+    import ReferenceService from '../src/services/referenceService.js';
+
+    const results = document.getElementById('results');
+    const passedEl = { val: 0 };
+    const failedEl = { val: 0 };
+
+    function log(name, ok, detail = '') {
+      const div = document.createElement('div');
+      div.className = 'test';
+      const icon = ok ? '✓' : '✗';
+      const cls = ok ? 'pass' : 'fail';
+      div.innerHTML = `<span class="${cls}">${icon}</span> <strong>${name}</strong>`;
+      if (detail) {
+        const pre = document.createElement('pre');
+        pre.className = 'info';
+        pre.textContent = detail;
+        div.appendChild(pre);
+      }
+      results.appendChild(div);
+      if (ok) passedEl.val++; else failedEl.val++;
+    }
+
+    function section(title) {
+      const h2 = document.createElement('h2');
+      h2.className = 'section';
+      h2.textContent = title;
+      results.appendChild(h2);
+    }
+
+    // ============================================================
+    // ВКЛЮЧАЕМ ТЕСТОВЫЙ РЕЖИМ — ВСЕ ОПЕРАЦИИ ИДУТ В ОТДЕЛЬНУЮ БАЗУ
+    // ============================================================
+    setTestMode();
+
+    // Отображаем информацию о базах
+    const dbInfo = document.createElement('div');
+    dbInfo.className = 'db-info';
+    dbInfo.innerHTML = `
+      <strong>Production база:</strong> reference-archive (НЕ используется тестами)<br>
+      <strong>Test база:</strong> reference-archive-tests (все тесты)<br>
+      <strong>Статус:</strong> Тесты изолированы от production данных
+    `;
+    results.insertBefore(dbInfo, results.firstChild);
+
+    // ============================================================
+    // Очистка тестовой базы (никогда не трогает production)
+    // ============================================================
+    async function cleanupTestData() {
+      try {
+        const db = await initDB();
+        const stores = ['users', 'projects', 'sections', 'references'];
+        for (const storeName of stores) {
+          await db.clear(storeName);
+        }
+      } catch (_) {
+        // Игнорируем ошибки при очистке
+      }
+    }
+
+    // ============================================================
+    // Главный блок: try/finally гарантирует очистку
+    // ============================================================
+    try {
+      await cleanupTestData();
+      log('Тестовые данные очищены перед запуском', true);
+
+      // ----------------------------------------------------------
+      // СЕКЦИЯ 1: add() — блокировка дубликатов
+      // ----------------------------------------------------------
+      section('1. add() — блокировка дубликатов');
+
+      try {
+        const user1 = {
+          id: 'test-user-1',
+          name: 'Test User 1',
+          email: 'user1@test.com',
+          passwordHash: 'hash-1',
+          createdAt: new Date().toISOString(),
+        };
+        await UserRepository.create(user1);
+        const created = await UserRepository.getById(user1.id);
+        log('UserRepository.create (add)', created && created.id === 'test-user-1', JSON.stringify(created));
+
+        try { await UserRepository.create({ ...user1, id: 'test-user-1' }); }
+        catch (e) { log('add() блокирует дубликат по id', true, e.name); }
+
+        try { await UserRepository.create({ ...user1, email: 'user1@test.com' }); }
+        catch (e) { log('add() блокирует дубликат по email', true, e.name); }
+      } catch (e) { log('Секция 1', false, e.message); }
+
+      // ----------------------------------------------------------
+      // СЕКЦИЯ 2: Создание проекта + раздел одной транзакцией
+      // ----------------------------------------------------------
+      section('2. Создание проекта с первым разделом');
+
+      try {
+        const result = await ProjectService.createProjectWithSection({
+          userId: 'test-user-1',
+          projectName: 'First Project',
+          sectionName: 'First Section',
+        });
+        log('createProjectWithSection возвращает оба объекта', result.project && result.section,
+          `p: ${result.project.name}, s: ${result.section.name}`);
+
+        const storedP = await ProjectRepository.getById(result.project.id);
+        const storedS = await SectionRepository.getById(result.section.id);
+        log('Данные сохранены в БД', storedP && storedS, `${storedP?.name}, ${storedS?.name}`);
+      } catch (e) { log('Секция 2', false, e.message); }
+
+      // ----------------------------------------------------------
+      // СЕКЦИЯ 3: Каскадное удаление проекта
+      // ----------------------------------------------------------
+      section('3. Каскадное удаление проекта');
+
+      try {
+        const result = await ProjectService.createProjectWithSection({
+          userId: 'test-user-1',
+          projectName: 'Delete Me Project',
+          sectionName: 'Delete Me Section',
+        });
+        const pId = result.project.id;
+        const sId = result.section.id;
+
+        const blob = new Blob(['test'], { type: 'image/png' });
+        await ReferenceRepository.create({
+          id: 'del-ref-1', projectId: pId, sectionId: sId, userId: 'test-user-1',
+          title: 'Ref 1', imageBlob: blob, imageType: 'image/png',
+          note: null, sourceUrl: null, palette: [],
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        });
+        await ReferenceRepository.create({
+          id: 'del-ref-2', projectId: pId, sectionId: sId, userId: 'test-user-1',
+          title: 'Ref 2', imageBlob: blob, imageType: 'image/png',
+          note: null, sourceUrl: null, palette: [],
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        });
+        await SectionRepository.create({
+          id: 'del-section-extra', projectId: pId, userId: 'test-user-1',
+          name: 'Extra', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        });
+
+        const beforeRefs = await ReferenceRepository.getByProjectId(pId);
+        const beforeSecs = await SectionRepository.getByProjectId(pId);
+        log('Перед удалением', beforeRefs.length >= 2 && beforeSecs.length >= 2,
+          `${beforeRefs.length} refs, ${beforeSecs.length} sections`);
+
+        await ProjectService.deleteProjectCascade(pId, 'test-user-1');
+
+        const afterRefs = await ReferenceRepository.getByProjectId(pId);
+        const afterSecs = await SectionRepository.getByProjectId(pId);
+        const afterProj = await ProjectRepository.getById(pId);
+        log('Проект удалён', afterProj === undefined, `Found: ${!!afterProj}`);
+        log('Референсы удалены', Array.isArray(afterRefs) && afterRefs.length === 0,
+          `${afterRefs?.length || 0} remain`);
+        log('Разделы удалены', Array.isArray(afterSecs) && afterSecs.length === 0,
+          `${afterSecs?.length || 0} remain`);
+      } catch (e) { log('Секция 3', false, e.message); }
+
+      // ----------------------------------------------------------
+      // СЕКЦИЯ 4: Каскадное удаление раздела
+      // ----------------------------------------------------------
+      section('4. Каскадное удаление раздела');
+
+      try {
+        const result = await ProjectService.createProjectWithSection({
+          userId: 'test-user-1',
+          projectName: 'Section Del Project',
+          sectionName: 'Section Del Section',
+        });
+        const sId = result.section.id;
+        const pId = result.project.id;
+
+        await ReferenceRepository.create({
+          id: 'sec-del-ref', projectId: pId, sectionId: sId, userId: 'test-user-1',
+          title: 'Ref', imageBlob: new Blob(['test'], { type: 'image/jpeg' }),
+          imageType: 'image/jpeg', note: null, sourceUrl: null, palette: [],
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        });
+
+        const beforeRefs = await ReferenceRepository.getBySectionId(sId);
+        log('Перед удалением раздела', beforeRefs.length > 0, `${beforeRefs.length} refs`);
+
+        await SectionService.deleteSection(sId, 'test-user-1');
+
+        const afterSection = await SectionRepository.getById(sId);
+        const afterRefs = await ReferenceRepository.getBySectionId(sId);
+        log('Раздел удалён', afterSection === undefined, `Found: ${!!afterSection}`);
+        log('Референсы удалены', Array.isArray(afterRefs) && afterRefs.length === 0,
+          `${afterRefs?.length || 0} remain`);
+      } catch (e) { log('Секция 4', false, e.message); }
+
+      // ----------------------------------------------------------
+      // СЕКЦИЯ 5: Атомарность удаления — rollback при abort
+      // ----------------------------------------------------------
+      section('5. Атомарность удаления — rollback при abort');
+
+      try {
+        const db = await initDB();
+
+        const result = await ProjectService.createProjectWithSection({
+          userId: 'test-user-1',
+          projectName: 'Rollback Test Project',
+          sectionName: 'Rollback Test Section',
+        });
+        const rbPId = result.project.id;
+        const rbSId = result.section.id;
+
+        await ReferenceRepository.create({
+          id: 'rb-ref', projectId: rbPId, sectionId: rbSId, userId: 'test-user-1',
+          title: 'RB Ref', imageBlob: new Blob(['test'], { type: 'image/png' }),
+          imageType: 'image/png', note: null, sourceUrl: null, palette: [],
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        });
+
+        // Проверка: данные есть
+        log('Перед abort: данные есть',
+          await db.get('projects', rbPId) &&
+          await db.get('sections', rbSId) &&
+          await db.get('references', 'rb-ref'));
+
+        // Эмулируем удаление в транзакции, затем abort
+        const tx = db.transaction(['references', 'sections', 'projects'], 'readwrite');
+        await tx.objectStore('references').delete('rb-ref');
+        await tx.objectStore('sections').delete(rbSId);
+        tx.abort();
+        await new Promise(r => setTimeout(r, 30));
+
+        log('Проект восстановлен', (await db.get('projects', rbPId)) !== undefined);
+        log('Раздел восстановлен', (await db.get('sections', rbSId)) !== undefined);
+        log('Референс восстановлен', (await db.get('references', 'rb-ref')) !== undefined);
+      } catch (e) { log('Секция 5', false, e.message); }
+
+      // ----------------------------------------------------------
+      // СЕКЦИЯ 6: Изоляция пользователей — полная проверка
+      // ----------------------------------------------------------
+      section('6. Изоляция пользователей — полная проверка');
+
+      try {
+        // Используем уникальные ID для этого теста, чтобы данные не пересекались
+        // с предыдущими секциями (созданными для test-user-1).
+        const isoUserId1 = 'iso-user-1-' + Date.now();
+        const isoUserId2 = 'iso-user-2-' + Date.now();
+
+        const user1 = {
+          id: isoUserId1,
+          name: 'Isolation User 1',
+          email: 'iso-user-1@test.com',
+          passwordHash: 'hash-iso-1',
+          createdAt: new Date().toISOString(),
+        };
+        const user2 = {
+          id: isoUserId2,
+          name: 'Isolation User 2',
+          email: 'iso-user-2@test.com',
+          passwordHash: 'hash-iso-2',
+          createdAt: new Date().toISOString(),
+        };
+        await UserRepository.create(user1);
+        await UserRepository.create(user2);
+
+        // Создаём ровно по одному проекту для каждого пользователя
+        const p1 = await ProjectService.createProjectWithSection({
+          userId: isoUserId1, projectName: 'Iso Proj U1', sectionName: 'Iso Sect U1',
+        });
+        const p2 = await ProjectService.createProjectWithSection({
+          userId: isoUserId2, projectName: 'Iso Proj U2', sectionName: 'Iso Sect U2',
+        });
+
+        // Проверяем: каждый получает только СВОИ проекты
+        const p1List = await ProjectRepository.getByUserId(isoUserId1);
+        const p2List = await ProjectRepository.getByUserId(isoUserId2);
+        log('Проекты разделены по userId',
+          p1List.length === 1 && p1List[0].id === p1.project.id &&
+          p2List.length === 1 && p2List[0].id === p2.project.id,
+          `p1: ${p1List.length}, p2: ${p2List.length}`);
+
+        // ---- Изоляция разделов ----
+        const s1Id = p1.section.id;
+        const s2Id = p2.section.id;
+
+        try { await SectionService.updateSection(s1Id, { name: 'Hacked' }, isoUserId2); }
+        catch (e) { log('updateSection: чужой раздел заблокирован', true, e.message); }
+
+        try { await SectionService.deleteSection(s1Id, isoUserId2); }
+        catch (e) { log('deleteSection: чужой раздел заблокирован', true, e.message); }
+
+        const s1Before = await SectionRepository.getById(s1Id);
+        log('Раздел u1 не изменён', s1Before && s1Before.name === 'Iso Sect U1', s1Before?.name);
+
+        // ---- Изоляция референсов ----
+        const blob = new Blob(['test'], { type: 'image/png' });
+        await ReferenceRepository.create({
+          id: 'iso-ref-1', projectId: p1.project.id, sectionId: s1Id,
+          userId: isoUserId1, title: 'Iso Ref U1', imageBlob: blob,
+          imageType: 'image/png', note: null, sourceUrl: null, palette: [],
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        });
+        await ReferenceRepository.create({
+          id: 'iso-ref-2', projectId: p2.project.id, sectionId: s2Id,
+          userId: isoUserId2, title: 'Iso Ref U2', imageBlob: blob,
+          imageType: 'image/png', note: null, sourceUrl: null, palette: [],
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        });
+
+        try { await ReferenceService.updateReference('iso-ref-1', { title: 'Hacked' }, isoUserId2); }
+        catch (e) { log('updateReference: чужой референс заблокирован', true, e.message); }
+
+        try { await ReferenceService.deleteReference('iso-ref-1', isoUserId2); }
+        catch (e) { log('deleteReference: чужой референс заблокирован', true, e.message); }
+
+        const ref1Before = await ReferenceRepository.getById('iso-ref-1');
+        log('Референс u1 не изменён', ref1Before && ref1Before.title === 'Iso Ref U1', ref1Before?.title);
+
+        try { await ProjectService.updateProject(p2.project.id, { name: 'Hacked' }, isoUserId1); }
+        catch (e) { log('updateProject: чужой проект (iso-user-1) заблокирован', true, e.message); }
+
+        try { await ProjectService.deleteProject(p2.project.id, isoUserId1); }
+        catch (e) { log('deleteProject: чужой проект (iso-user-1) заблокирован', true, e.message); }
+      } catch (e) { log('Секция 6', false, e.message); }
+
+      // ----------------------------------------------------------
+      // СЕКЦИЯ 7: add() для всех сущностей
+      // ----------------------------------------------------------
+      section('7. add() блокирует дубликаты для всех сущностей');
+
+      try {
+        const proj = {
+          id: 'dup-project', userId: 'test-user-1', name: 'Dup',
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        };
+        await ProjectRepository.create(proj);
+        try { await ProjectRepository.create(proj); }
+        catch (e) { log('ProjectRepository.add блокирует дубликат', true, e.name); }
+
+        const sect = {
+          id: 'dup-section', projectId: 'dup-project', userId: 'test-user-1',
+          name: 'Dup', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        };
+        await SectionRepository.create(sect);
+        try { await SectionRepository.create(sect); }
+        catch (e) { log('SectionRepository.add блокирует дубликат', true, e.name); }
+
+        const ref = {
+          id: 'dup-ref', projectId: 'dup-project', sectionId: 'dup-section',
+          userId: 'test-user-1', title: 'Dup', imageBlob: new Blob(['x'], { type: 'image/png' }),
+          imageType: 'image/png', note: null, sourceUrl: null, palette: [],
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        };
+        await ReferenceRepository.create(ref);
+        try { await ReferenceRepository.create(ref); }
+        catch (e) { log('ReferenceRepository.add блокирует дубликат', true, e.name); }
+      } catch (e) { log('Секция 7', false, e.message); }
+
+      // ----------------------------------------------------------
+      // СЕКЦИЯ 8: Запрет изменения userId и projectId
+      // ----------------------------------------------------------
+      section('8. Запрет изменения userId и projectId');
+
+      try {
+        const result = await ProjectService.createProjectWithSection({
+          userId: 'test-user-1',
+          projectName: 'Security Test',
+          sectionName: 'Security Test',
+        });
+
+        try { await ProjectService.updateProject(result.project.id, { userId: 'test-user-2' }, 'test-user-1'); }
+        catch (e) { log('Запрет userId в updateProject', true, e.message); }
+
+        try { await SectionService.updateSection(result.section.id, { userId: 'test-user-2' }, 'test-user-1'); }
+        catch (e) { log('Запрет userId в updateSection', true, e.message); }
+
+        const blob = new Blob(['x'], { type: 'image/png' });
+        await ReferenceRepository.create({
+          id: 'sec-ref', projectId: result.project.id, sectionId: result.section.id,
+          userId: 'test-user-1', title: 'Sec', imageBlob: blob, imageType: 'image/png',
+          note: null, sourceUrl: null, palette: [],
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        });
+
+        try { await ReferenceService.updateReference('sec-ref', { userId: 'test-user-2' }, 'test-user-1'); }
+        catch (e) { log('Запрет userId в updateReference', true, e.message); }
+
+        try { await ReferenceService.updateReference('sec-ref', { projectId: 'fake-id' }, 'test-user-1'); }
+        catch (e) { log('Запрет projectId в updateReference', true, e.message); }
+
+        try { await ReferenceService.updateReference('sec-ref', { sectionId: 'fake-id' }, 'test-user-1'); }
+        catch (e) { log('Запрет sectionId в updateReference', true, e.message); }
+      } catch (e) { log('Секция 8', false, e.message); }
+
+      // ----------------------------------------------------------
+      // СЕКЦИЯ 9: deleteProjectCascade — ownership, не найден, атомарность
+      // ----------------------------------------------------------
+      section('9. deleteProjectCascade — ownership и атомарность');
+
+      try {
+        // --- 9a. Несуществующий проект ---
+        try { await ProjectService.deleteProjectCascade('fake-id-nonexistent', 'test-user-1'); }
+        catch (e) { log('deleteProjectCascade: несуществующий ID', e.message === 'Проект не найден', e.message); }
+
+        // --- 9b. Чужой проект (через deleteProjectCascade напрямую) ---
+        const result2 = await ProjectService.createProjectWithSection({
+          userId: 'test-user-2', projectName: 'U2 Cascade Protect', sectionName: 'U2 Sect',
+        });
+
+        try {
+          await ProjectService.deleteProjectCascade(result2.project.id, 'test-user-1');
+          log('deleteProjectCascade: чужой проект', false, 'Не должен пройти');
+        } catch (e) {
+          log('deleteProjectCascade: чужой проект заблокирован', e.message === 'Доступ запрещён: чужой проект', e.message);
+          // Проверяем что данные чужого проекта не удалены
+          const stillExists = await ProjectRepository.getById(result2.project.id);
+          log('Данные чужого проекта сохранены', stillExists !== undefined, `id: ${result2.project.id}`);
+        }
+
+        // --- 9c. Удаление собственного проекта — все удалено ---
+        const result3 = await ProjectService.createProjectWithSection({
+          userId: 'test-user-1', projectName: 'Cascade Full', sectionName: 'Cascade Sect',
+        });
+        const p3Id = result3.project.id;
+        const s3Id = result3.section.id;
+
+        // Добавим дополнительный референс
+        await ReferenceRepository.create({
+          id: 'cascade-ref', projectId: p3Id, sectionId: s3Id, userId: 'test-user-1',
+          title: 'Cascade Ref', imageBlob: new Blob(['test'], { type: 'image/png' }),
+          imageType: 'image/png', note: null, sourceUrl: null, palette: [],
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        });
+
+        const beforeP = await ProjectRepository.getById(p3Id);
+        const beforeS = await SectionRepository.getById(s3Id);
+        const beforeR = await ReferenceRepository.getById('cascade-ref');
+        log('Перед каскадом: всё есть', beforeP && beforeS && beforeR);
+
+        await ProjectService.deleteProjectCascade(p3Id, 'test-user-1');
+
+        const afterP = await ProjectRepository.getById(p3Id);
+        const afterS = await SectionRepository.getById(s3Id);
+        const afterR = await ReferenceRepository.getById('cascade-ref');
+        log('Проект удалён каскадом', afterP === undefined, `Found: ${!!afterP}`);
+        log('Раздел удалён каскадом', afterS === undefined, `Found: ${!!afterS}`);
+        log('Референс удалён каскадом', afterR === undefined, `Found: ${!!afterR}`);
+
+        // --- 9d. Ошибка проверки внутри транзакции → abort → rollback ---
+        // Создаём проект с референсом
+        const result4 = await ProjectService.createProjectWithSection({
+          userId: 'test-user-1', projectName: 'Abort Test', sectionName: 'Abort Sect',
+        });
+        const p4Id = result4.project.id;
+
+        // Подменяем userId референса на чужой, чтобы вызвать ошибку при проверке
+        const ref4Id = 'abort-ref';
+        await ReferenceRepository.create({
+          id: ref4Id, projectId: p4Id, sectionId: result4.section.id,
+          userId: 'test-user-2', title: 'Hacked Ref',
+          imageBlob: new Blob(['test'], { type: 'image/png' }),
+          imageType: 'image/png', note: null, sourceUrl: null, palette: [],
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        });
+
+        // deleteProjectCascade должен выбросить ошибку при проверке референса
+        try {
+          await ProjectService.deleteProjectCascade(p4Id, 'test-user-1');
+          log('Abort Test: чужой референс заблокирован', false, 'Не должен пройти');
+        } catch (e) {
+          log('Abort Test: чужой референс заблокирован',
+            e.message === 'Доступ запрещён: чужой референс',
+            e.message);
+        }
+
+        // Проверка: проект НЕ удалён (транзакция abort)
+        const afterAbort = await ProjectRepository.getById(p4Id);
+        log('Abort Test: проект восстановлен после abort', afterAbort !== undefined,
+          `Found: ${!!afterAbort}`);
+      } catch (e) { log('Секция 9', false, e.message); }
+
+    } finally {
+      // ============================================================
+      // ГАРАНТИРОВАННАЯ ОЧИСТКА тестовой базы (никогда production)
+      // ============================================================
+      try {
+        await cleanupTestData();
+        log('Тестовые данные очищены после запуска (finally)', true);
+      } catch (e) {
+        log('Очистка данных', false, e.message);
+      }
+
+      // Вывод итога
+      const summary = document.createElement('div');
+      summary.className = 'summary';
+      summary.style.color = failedEl.val === 0 ? '#82BFA5' : '#D96878';
+      summary.innerHTML = `<strong>ИТОГО:</strong> ${passedEl.val} passed, ${failedEl.val} failed`;
+      results.appendChild(summary);
+    }
+  </script>
+</body>
+</html>

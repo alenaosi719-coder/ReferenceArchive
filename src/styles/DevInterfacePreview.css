@@ -1,0 +1,437 @@
+/* ============================================================
+   DevInterfacePreview — Макет интерфейса Reference Archive
+   Шрифтовая пара: Russo One + Exo 2
+   Только для DEV-режима.
+   ============================================================ */
+
+.ui-preview {
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+  background-color: #0B0B0E;
+  font-family: 'Exo2', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* -----------------------------------------------------------
+   Sidebar Styles (Demo)
+   ----------------------------------------------------------- */
+
+.preview-sidebar {
+  width: 260px;
+  min-width: 260px;
+  background-color: #111014;
+  border-right: 1px solid #29242D;
+  display: flex;
+  flex-direction: column;
+  color: #F2EEF2;
+  overflow: hidden;
+}
+
+.preview-sidebar-header {
+  padding: 20px 16px 12px 16px;
+}
+
+.app-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.logo-mark {
+  width: 24px;
+  height: 24px;
+  background-color: #641E35;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.app-name {
+  font-family: 'RussoOne', sans-serif;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  color: #F2EEF2;
+}
+
+.app-subtitle {
+  font-family: 'Exo2', sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  color: #827984;
+  padding-left: 34px;
+}
+
+.preview-sidebar-section {
+  padding: 16px 8px 8px 8px;
+}
+
+.section-label {
+  font-family: 'Exo2', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #827984;
+  padding: 0 8px;
+  margin-bottom: 8px;
+}
+
+.project-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.project-item {
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.project-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  font-family: 'Exo2', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: #B6ADB7;
+  cursor: default;
+  transition: background-color 0.2s;
+}
+
+.project-header:hover {
+  background-color: #302A33;
+}
+
+.project-item.active .project-header {
+  background-color: #3B202C;
+  color: #F2EEF2;
+}
+
+.project-icon {
+  width: 14px;
+  height: 14px;
+  opacity: 0.6;
+  color: #B8D8EC;
+}
+
+.section-list {
+  display: flex;
+  flex-direction: column;
+  padding-left: 12px;
+  padding-bottom: 4px;
+}
+
+.section-item {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  font-family: 'Exo2', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: #827984;
+  border-radius: 4px;
+  cursor: default;
+}
+
+.section-item.active {
+  background-color: #3B202C;
+  color: #F2EEF2;
+}
+
+.preview-sidebar-footer {
+  margin-top: auto;
+  border-top: 1px solid #29242D;
+  padding: 12px;
+}
+
+.add-project-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  background: transparent;
+  border: 1px solid #39313D;
+  border-radius: 6px;
+  font-family: 'Exo2', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: #B6ADB7;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.add-project-btn:hover {
+  border-color: #B8D8EC;
+  color: #E2EDF5;
+}
+
+.add-project-btn svg {
+  color: #B8D8EC;
+}
+
+/* -----------------------------------------------------------
+   Main Area
+   ----------------------------------------------------------- */
+
+.preview-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: #0B0B0E;
+}
+
+/* Topbar */
+.preview-topbar {
+  height: 56px;
+  min-height: 56px;
+  background-color: #17151A;
+  border-bottom: 1px solid #39313D;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+}
+
+.topbar-title {
+  font-family: 'RussoOne', sans-serif;
+  font-size: 20px;
+  letter-spacing: 0.02em;
+  color: #F2EEF2;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.add-ref-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 16px;
+  background-color: #641E35;
+  border: none;
+  border-radius: 6px;
+  font-family: 'Exo2', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #F2EEF2;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.add-ref-btn:hover {
+  background-color: #87334D;
+}
+
+/* Content */
+.preview-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 32px 32px 48px 32px;
+}
+
+.library-header {
+  margin-bottom: 24px;
+}
+
+.library-title {
+  font-family: 'RussoOne', sans-serif;
+  font-size: 32px;
+  letter-spacing: 0.02em;
+  color: #F2EEF2;
+  margin-bottom: 4px;
+}
+
+.library-meta {
+  font-family: 'Exo2', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: #B8D8EC;
+}
+
+.library-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.search-input {
+  flex: 1;
+  max-width: 320px;
+  height: 36px;
+  padding: 0 12px;
+  padding-left: 36px;
+  background-color: #17151A;
+  border: 1px solid #39313D;
+  border-radius: 6px;
+  font-family: 'Exo2', sans-serif;
+  font-size: 13px;
+  color: #B6ADB7;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.search-input::placeholder {
+  color: #827984;
+}
+
+.search-input:focus {
+  border-color: #B8D8EC;
+  box-shadow: 0 0 0 1px #B8D8EC;
+}
+
+.search-icon-wrapper {
+  position: relative;
+  flex: 1;
+  max-width: 320px;
+}
+
+.search-icon-wrapper svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: #827984;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.current-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #29242D;
+}
+
+.section-title {
+  font-family: 'RussoOne', sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.01em;
+  color: #F2EEF2;
+}
+
+.section-badge {
+  padding: 2px 8px;
+  background-color: #3B202C;
+  border: 1px solid #641E35;
+  border-radius: 4px;
+  font-family: 'Exo2', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  color: #E2EDF5;
+}
+
+/* Masonry Grid */
+.masonry-grid {
+  column-count: 3;
+  column-gap: 16px;
+}
+
+@media (max-width: 1200px) {
+  .masonry-grid { column-count: 2; }
+}
+
+@media (max-width: 768px) {
+  .masonry-grid { column-count: 1; }
+  .preview-sidebar { width: 220px; min-width: 220px; }
+}
+
+.ref-card {
+  break-inside: avoid;
+  margin-bottom: 16px;
+  background-color: #17151A;
+  border: 1px solid #39313D;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.15s;
+}
+
+.ref-card:hover {
+  border-color: #641E35;
+  transform: translateY(-2px);
+}
+
+.card-image-placeholder {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Exo2', sans-serif;
+  font-size: 11px;
+  color: #827984;
+}
+
+/* -----------------------------------------------------------
+   Пропорции изображений (DESIGN.md §7.2)
+   - vertical 3:4 → aspect-ratio: 3 / 4  (на .card-image)
+   - square 1:1   → aspect-ratio: 1 / 1  (на .card-image)
+   - landscape 4:3 → aspect-ratio: 4 / 3 (на .card-image)
+   ----------------------------------------------------------- */
+
+.img-vertical {
+  background: linear-gradient(135deg, #1a1a1e 0%, #252128 100%);
+}
+
+.img-vertical .card-image {
+  aspect-ratio: 3 / 4;
+}
+
+.img-square {
+  background: linear-gradient(135deg, #1e1a1a 0%, #2a2528 100%);
+}
+
+.img-square .card-image {
+  aspect-ratio: 1 / 1;
+}
+
+.img-landscape {
+  background: linear-gradient(135deg, #1a1e1a 0%, #212825 100%);
+}
+
+.img-landscape .card-image {
+  aspect-ratio: 4 / 3;
+}
+
+.card-footer {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-title {
+  font-family: 'Exo2', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: #F2EEF2;
+  line-height: 1.3;
+}
+
+.card-meta {
+  font-family: 'Exo2', sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  color: #B8D8EC;
+  letter-spacing: 0.04em;
+}
+
+.add-ref-btn svg {
+  color: #E2EDF5;
+}

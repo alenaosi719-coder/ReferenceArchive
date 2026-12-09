@@ -1,0 +1,364 @@
+/* ============================================================
+   Reference Cards — Стили карточек и masonry-сетки
+   Соотвествует DESIGN.md §7, §2, §5
+   Только для визуальной системы карточек.
+   ============================================================ */
+
+/* -----------------------------------------------------------
+   Masonry Grid (controlled masonry через CSS columns)
+   ----------------------------------------------------------- */
+
+.masonry-grid {
+  column-count: 3;
+  column-gap: 16px;
+}
+
+@media (max-width: 1136px) {
+  .masonry-grid {
+    column-count: 2;
+  }
+}
+
+@media (max-width: 768px) {
+  .masonry-grid {
+    column-count: 1;
+  }
+}
+
+/* -----------------------------------------------------------
+   Карточка референса (DESIGN.md §7)
+   ----------------------------------------------------------- */
+
+.ref-card {
+  break-inside: avoid;
+  margin-bottom: 16px;
+  background-color: #17151A;
+  border: 1px solid #39313D;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.15s;
+}
+
+.ref-card:hover {
+  border-color: #641E35;
+  transform: translateY(-2px);
+}
+
+.ref-card:focus-visible {
+  outline: 2px solid #B8D8EC;
+  outline-offset: 2px;
+}
+
+/* -----------------------------------------------------------
+   Область изображения
+   ----------------------------------------------------------- */
+
+.card-image {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* Кнопки действий — показываются при наведении на карточку */
+.ref-card:hover .edit-action,
+.ref-card:hover .delete-action {
+  opacity: 1 !important;
+}
+
+/* -----------------------------------------------------------
+   Пропорции изображений (DESIGN.md §7.2)
+   - vertical   3:4 → aspect-ratio: 3 / 4  (на .card-image)
+   - square     1:1 → aspect-ratio: 1 / 1  (на .card-image)
+   - landscape  4:3 → aspect-ratio: 4 / 3  (на .card-image)
+   ----------------------------------------------------------- */
+
+.img-vertical {
+  background: linear-gradient(135deg, #1a1a1e 0%, #252128 100%);
+}
+
+.img-vertical .card-image {
+  aspect-ratio: 3 / 4;
+}
+
+.img-square {
+  background: linear-gradient(135deg, #1e1a1a 0%, #2a2528 100%);
+}
+
+.img-square .card-image {
+  aspect-ratio: 1 / 1;
+}
+
+.img-landscape {
+  background: linear-gradient(135deg, #1a1e1a 0%, #212825 100%);
+}
+
+.img-landscape .card-image {
+  aspect-ratio: 4 / 3;
+}
+
+/* -----------------------------------------------------------
+   Футер карточки (название + метаданные)
+   ----------------------------------------------------------- */
+
+.card-footer {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-title {
+  font-family: 'Exo2', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: #F2EEF2;
+  line-height: 1.3;
+}
+
+.card-meta {
+  font-family: 'Exo2', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 11px;
+  font-weight: 400;
+  color: #B8D8EC;
+  letter-spacing: 0.04em;
+}
+
+/* -----------------------------------------------------------
+   Заголовок библиотеки
+   ----------------------------------------------------------- */
+
+.library-header {
+  margin-bottom: 24px;
+}
+
+.library-project-title {
+  font-family: 'RussoOne', sans-serif;
+  font-size: 32px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: #F2EEF2;
+  line-height: 1.3;
+  margin-bottom: 4px;
+}
+
+.library-meta {
+  font-family: 'Exo2', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: #B8D8EC;
+}
+
+/* -----------------------------------------------------------
+   Toolbar (поиск + фильтр по разделам)
+   ----------------------------------------------------------- */
+
+.library-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.library-search-wrapper {
+  position: relative;
+  flex: 1;
+  max-width: 320px;
+}
+
+.library-search-input {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  padding-left: 36px;
+  background-color: #17151A;
+  border: 1px solid #39313D;
+  border-radius: 6px;
+  font-family: 'Exo2', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  color: #B6ADB7;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.library-search-input::placeholder {
+  color: #827984;
+}
+
+.library-search-input:focus {
+  border-color: #B8D8EC;
+  box-shadow: 0 0 0 1px #B8D8EC;
+}
+
+.library-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: #827984;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* -----------------------------------------------------------
+   Пустые состояния
+   ----------------------------------------------------------- */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 0;
+  text-align: center;
+}
+
+.empty-state-title {
+  font-family: 'Exo2', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  color: #F2EEF2;
+  margin-bottom: 8px;
+}
+
+.empty-state-subtitle {
+  font-family: 'Exo2', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: #827984;
+}
+
+/* -----------------------------------------------------------
+   FAB — плавающая кнопка добавления референса
+   Центрируется по горизонтали относительно рабочей области:
+   sidebar 260px → центр рабочей области = 50vw + 130px.
+   ----------------------------------------------------------- */
+
+@media (max-width: 768px) {
+  .fab {
+    left: 50% !important;
+    bottom: 8px !important;
+    transform: translateX(-50%) !important;
+  }
+}
+
+/* -----------------------------------------------------------
+   Section Cards — карточки разделов для экрана обзора
+   Верхняя строка: название + количество в ряд.
+   Ниже: до трёх миниатюр.
+   ----------------------------------------------------------- */
+
+.section-cards-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.section-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px;
+  background-color: var(--ra-bg-surface);
+  border: 1px solid var(--ra-border-default);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.15s;
+}
+
+.section-card:hover {
+  border-color: var(--ra-accent-primary);
+  transform: translateY(-2px);
+}
+
+.section-card:focus-visible {
+  outline: 2px solid var(--ra-accent-secondary);
+  outline-offset: 2px;
+}
+
+/* Заголовок карточки — одна строка */
+.section-card-header {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.section-card-title {
+  font-family: 'Exo2', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ra-text-primary);
+  margin: 0;
+  line-height: 1.3;
+}
+
+.section-card-count {
+  font-family: 'Exo2', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ra-text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.section-card-previews {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  overflow: hidden;
+}
+
+.section-preview-thumb {
+  width: 120px;
+  height: 120px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background-color: var(--ra-bg-elevated);
+  border: 1px solid var(--ra-border-subtle);
+}
+
+.section-preview-thumb img,
+.section-preview-thumb .mantine-Image-root {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.section-card-empty {
+  font-size: 13px;
+  color: var(--ra-text-muted);
+  line-height: 1.4;
+  padding: 8px 0;
+}
+
+/* Адаптивность для узких экранов */
+@media (max-width: 768px) {
+  .section-card {
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .section-preview-thumb {
+    width: 100px;
+    height: 100px;
+  }
+}
