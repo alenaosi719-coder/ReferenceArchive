@@ -287,9 +287,21 @@ export default function ReferenceEditModal({ opened, onClose, reference, userId,
         {/* Кнопки */}
         <Group justify="flex-end" mt="md">
           <Button
-            variant="subtle"
             onClick={() => { onClose(); }}
             disabled={loading}
+            style={{
+              backgroundColor: 'transparent',
+              color: '#F2EEF2',
+              borderColor: 'transparent',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = '#641E35';
+              e.currentTarget.style.borderColor = '#641E35';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = 'transparent';
+              e.currentTarget.style.borderColor = 'transparent';
+            }}
           >
             Отмена
           </Button>

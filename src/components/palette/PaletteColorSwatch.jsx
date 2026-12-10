@@ -45,7 +45,7 @@ export default function PaletteColorSwatch({
       direction="column"
       align="center"
       gap="4"
-      style={{ flexShrink: 0 }}
+      style={{ flexShrink: 0, minWidth: 0 }}
     >
       {/* Цветовой образец */}
       <Flex
@@ -81,7 +81,7 @@ export default function PaletteColorSwatch({
             onClick={handleCopy}
             disabled={disabled}
             style={{ color: 'var(--ra-text-muted)' }}
-            onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.color = 'var(--ra-text-primary)'; }}
+            onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.color = 'var(--ra-accent-secondary)'; }}
             onMouseLeave={(e) => { if (!disabled) e.currentTarget.style.color = 'var(--ra-text-muted)'; }}
             aria-label="Копировать HEX"
           >

@@ -667,12 +667,21 @@ export default function ReferencePage() {
         {/* Кнопка «Назад» — всегда ведёт в библиотеку с сохранением контекста */}
         <Button
           leftSection={<ArrowLeft size={16} />}
-          variant="subtle"
           size="sm"
           onClick={handleBack}
           style={{
-            color: 'var(--ra-text-secondary)',
+            backgroundColor: 'transparent',
+            color: '#F2EEF2',
+            borderColor: 'transparent',
             height: 36,
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = '#641E35';
+            e.currentTarget.style.borderColor = '#641E35';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = 'transparent';
+            e.currentTarget.style.borderColor = 'transparent';
           }}
         >
           Назад
@@ -955,13 +964,14 @@ export default function ReferencePage() {
 
             {/* Режим просмотра */}
             {!paletteEditing && reference.palette && reference.palette.length > 0 && (
-              <Flex gap="8">
+              <Flex gap="8" wrap="wrap">
                 {reference.palette.map((color) => (
                   <Flex
                     key={color.id}
                     direction="column"
                     align="center"
                     gap="4"
+                    style={{ flexShrink: 0, minWidth: 0 }}
                   >
                     <Flex
                       style={{
@@ -1015,18 +1025,40 @@ export default function ReferencePage() {
                         </Text>
                         <Button
                           size="xs"
-                          variant="subtle"
                           onClick={handleEyedropperAddColor}
                           disabled={isPaletteFull}
-                          style={{ color: 'var(--ra-text-primary)' }}
+                          style={{
+                            backgroundColor: '#641E35',
+                            color: '#F2EEF2',
+                            borderColor: 'transparent',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = 'var(--ra-accent-primary-subtle)';
+                            e.currentTarget.style.borderColor = 'var(--ra-accent-primary-subtle)';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = '#641E35';
+                            e.currentTarget.style.borderColor = 'transparent';
+                          }}
                         >
                           Добавить
                         </Button>
                         <Button
                           size="xs"
-                          variant="subtle"
                           onClick={handleEyedropperCancel}
-                          style={{ color: 'var(--ra-text-primary)' }}
+                          style={{
+                            backgroundColor: 'transparent',
+                            color: '#F2EEF2',
+                            borderColor: 'transparent',
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = '#641E35';
+                            e.currentTarget.style.borderColor = '#641E35';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'transparent';
+                            e.currentTarget.style.borderColor = 'transparent';
+                          }}
                         >
                           Отмена
                         </Button>
@@ -1044,20 +1076,44 @@ export default function ReferencePage() {
                 {eyedropperActive && (
                   <Button
                     size="sm"
-                    variant="subtle"
                     leftSection={<X size={14} />}
                     onClick={handleEyedropperCancel}
+                    style={{
+                      backgroundColor: 'transparent',
+                      color: '#F2EEF2',
+                      borderColor: 'transparent',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = '#641E35';
+                      e.currentTarget.style.borderColor = '#641E35';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                      e.currentTarget.style.borderColor = 'transparent';
+                    }}
                   >
                     Отменить пипетку
                   </Button>
                 )}
                 <Flex gap="8" justify="flex-end" mt="4">
                   <Button
-                    variant="subtle"
                     size="sm"
                     leftSection={<X size={14} />}
                     onClick={handlePaletteCancel}
                     disabled={savingPalette}
+                    style={{
+                      backgroundColor: 'transparent',
+                      color: '#F2EEF2',
+                      borderColor: 'transparent',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = '#641E35';
+                      e.currentTarget.style.borderColor = '#641E35';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
+                      e.currentTarget.style.borderColor = 'transparent';
+                    }}
                   >
                     Отмена
                   </Button>

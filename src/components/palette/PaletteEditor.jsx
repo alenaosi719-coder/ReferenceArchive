@@ -65,7 +65,13 @@ export default function PaletteEditor({ palette, onChange, disabled = false, onE
       )}
 
       {/* Список цветов */}
-      <Flex gap="16" wrap="wrap">
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 16,
+        }}
+      >
         {palette && Array.isArray(palette) && palette.map((color, index) => (
           <PaletteColorSwatch
             key={color.id}
@@ -76,7 +82,7 @@ export default function PaletteEditor({ palette, onChange, disabled = false, onE
             disabled={disabled}
           />
         ))}
-      </Flex>
+      </div>
 
       {/* Кнопка пипетки */}
       {onEyedropperStart && (

@@ -10,6 +10,7 @@ import DeleteConfirmModal from '../components/references/DeleteConfirmModal';
 import SectionCard from '../components/sections/SectionCard';
 import RenameSectionModal from '../components/sections/RenameSectionModal';
 import CreateSectionModal from '../components/sections/CreateSectionModal';
+import ProjectCard from '../components/projects/ProjectCard';
 import useSectionPreviews from '../hooks/useSectionPreviews';
 import SectionService from '../services/sectionService';
 import ReferenceService from '../services/referenceService';
@@ -23,13 +24,19 @@ import { Plus, Search, ArrowLeft, Trash2, FolderPlus } from 'lucide-react';
  * - projectId и sectionId из URL
  * - references, loading, error, refresh из useReferences
  * - projectName и sectionName из AppLayout
+ * - projects, projectsLoading, onOpenCreateProject, handleCreateProject — из LibraryContext
  *
- * Состояния:
- * - Нет проекта → сообщение с призывом выбрать/создать проект
+ * Состояния центральной области:
+ * - Нет проектов (sectionId=false, projectId=false, projects=[] )
+ *   → Заголовок + описание + кнопка «Создать проект»
+ * - Есть проекты, ни один не выбран
+ *   → Заголовок «Мои проекты» + сетка ProjectCard
+ * - Выбран проект (projectId есть, sectionId=false)
+ *   → Обзор разделов проекта (существующее поведение)
+ * - Выбран раздел (sectionId есть)
+ *   → Masonry-сетка карточек референсов (существующее поведение)
  * - loading → Loader по центру
  * - error   → сообщение об ошибке + кнопка «Повторить»
- * - []      → пустая библиотека
- * - [ref]   → Masonry-сетка карточек
  *
  * FAB-кнопка добавления референса — position: fixed, правый нижний угол
  * рабочей области. Не перекрывает контент благодаря padding-bottom контейнера.
@@ -58,7 +65,34 @@ export default function LibraryPage() {
   const navigate = useNavigate();
   const { userId } = useAuth();
 
+  // ------------------------------------------------------------------
+  // Данные проектов из LibraryContext (загружены в AppLayout)
+  // ------------------------------------------------------------------
+
+  const {
+    projects,
+    projectsLoading,
+    onOpenCreateProject,
+    handleCreateProject,
+    handleRenameProject,
+    handleDeleteProject,
+  } = useContext(LibraryContext);
+
+  // ------------------------------------------------------------------
+  // Обработчик навигации для ProjectCard
+  // ------------------------------------------------------------------
+
+  const handleProjectNavigate = useCallback(
+    (projectId) => {
+      navigate(`/projects/${projectId}`);
+    },
+    [navigate],
+  );
+
+  // ------------------------------------------------------------------
   // Состояние модального окна создания референса
+  // ------------------------------------------------------------------
+
   const [createOpened, setCreateOpened] = useState(false);
 
   // Данные превью разделов (только на экране обзора)
@@ -330,8 +364,80 @@ export default function LibraryPage() {
         backgroundColor: 'var(--ra-bg-main)',
       }}
     >
-      {/* ========== ЭКРАН ОБЗОРА РАЗДЕЛОВ (sectionId отсутствует) ========== */}
-      {!sectionId && (
+      {/* ========== СОСТОЯНИЕ 1: Нет проектов (ничего не выбрано) ========== */}
+      {!sectionId && !projectId && projects.length === 0 && !projectsLoading && (
+        <div className="empty-state" style={{ flex: 1 }}>
+          <Text className="empty-state-title" c="textPrimary">
+            У вас пока нет проектов
+          </Text>
+          <Text className="empty-state-subtitle" c="textMuted">
+            Создайте первый проект, чтобы начать собирать и организовывать референсы
+          </Text>
+          <Button
+            leftSection={<FolderPlus size={18} />}
+            size="lg"
+            color="burgundy"
+            onClick={onOpenCreateProject}
+            style={{ marginTop: '24px', borderRadius: '8px' }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = '#641E35';
+              e.currentTarget.style.borderColor = '#641E35';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = '';
+              e.currentTarget.style.borderColor = '';
+            }}
+          >
+            Создать проект
+          </Button>
+        </div>
+      )}
+
+      {/* ========== СОСТОЯНИЕ 2: Есть проекты, но ни один не выбран ========== */}
+      {!sectionId && !projectId && projects.length > 0 && !projectsLoading && (
+        <>
+          <div className="library-header">
+            <Text className="library-project-title" c="textPrimary">
+              Мои проекты
+            </Text>
+          </div>
+          <Button
+            leftSection={<FolderPlus size={16} />}
+            size="sm"
+            color="burgundy"
+            onClick={onOpenCreateProject}
+            style={{
+              marginBottom: '24px',
+              borderRadius: '8px',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = '#641E35';
+              e.currentTarget.style.borderColor = '#641E35';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = '';
+              e.currentTarget.style.borderColor = '';
+            }}
+          >
+            Создать проект
+          </Button>
+          <div className="project-cards-grid">
+            {projects.map((project) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                onNavigate={handleProjectNavigate}
+                onRename={handleRenameProject}
+                onDelete={handleDeleteProject}
+              />
+            ))}
+          </div>
+        </>
+      )}
+
+      {/* ========== СОСТОЯНИЕ 3: Выбран проект — экран обзора разделов ========== */}
+      {/* Экран обзора разделов: sectionId отсутствует, но projectId есть */}
+      {!sectionId && !!projectId && (
         <>
           {/* Заголовок: название проекта + кнопка "Добавить раздел" */}
           <div className="library-header">
@@ -340,18 +446,21 @@ export default function LibraryPage() {
             </Text>
             <Button
               leftSection={<FolderPlus size={16} />}
-              variant="subtle"
               size="sm"
               onClick={handleCreateSectionOpen}
               style={{
-                color: 'var(--ra-text-muted)',
+                backgroundColor: 'transparent',
+                color: '#F2EEF2',
+                borderColor: 'transparent',
                 marginTop: '4px',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.color = 'var(--ra-text-secondary)';
+                e.currentTarget.style.backgroundColor = '#641E35';
+                e.currentTarget.style.borderColor = '#641E35';
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.color = 'var(--ra-text-muted)';
+                e.currentTarget.style.backgroundColor = 'transparent';
+                e.currentTarget.style.borderColor = 'transparent';
               }}
             >
               Добавить раздел
@@ -494,17 +603,20 @@ export default function LibraryPage() {
           <div style={{ marginBottom: 16 }}>
             <Button
               leftSection={<ArrowLeft size={14} />}
-              variant="subtle"
               size="sm"
               onClick={handleBackToSections}
               style={{
-                color: 'var(--ra-text-muted)',
+                backgroundColor: 'transparent',
+                color: '#F2EEF2',
+                borderColor: 'transparent',
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.color = 'var(--ra-text-secondary)';
+                e.currentTarget.style.backgroundColor = '#641E35';
+                e.currentTarget.style.borderColor = '#641E35';
               }}
               onMouseLeave={(e) => {
-                e.currentTarget.style.color = 'var(--ra-text-muted)';
+                e.currentTarget.style.backgroundColor = 'transparent';
+                e.currentTarget.style.borderColor = 'transparent';
               }}
             >
               К разделам

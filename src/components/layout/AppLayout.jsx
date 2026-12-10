@@ -1,5 +1,5 @@
 import { Flex, ScrollArea } from '@mantine/core';
-import { Outlet, useParams, useSearchParams, useLocation } from 'react-router-dom';
+import { Outlet, useParams, useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useAuth } from '../../app/AuthProvider';
 import useProjects from '../../hooks/useProjects';
@@ -8,6 +8,9 @@ import useSections from '../../hooks/useSections';
 import LibraryContext from '../../app/libraryContext';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
+import CreateProjectModal from '../projects/CreateProjectModal';
+import RenameProjectModal from '../projects/RenameProjectModal';
+import DeleteConfirmModal from '../references/DeleteConfirmModal';
 
 /**
  * AppLayout — корневой layout-обёртка для авторизованного интерфейса.
@@ -43,6 +46,60 @@ export default function AppLayout({ children }) {
 
   // Данные авторизации для передачи в контекст
   const { userId } = useAuth();
+
+  // ------------------------------------------------------------------
+  // Состояние модального окна создания проекта (поднято на уровень Layout)
+  // ------------------------------------------------------------------
+
+  const [createProjectOpened, setCreateProjectOpened] = useState(false);
+  const openCreateProject = useCallback(() => setCreateProjectOpened(true), []);
+
+  // ------------------------------------------------------------------
+  // Состояние модалок переименования и удаления проекта (поднято на уровень Layout)
+  // ------------------------------------------------------------------
+
+  const [renameProject, setRenameProject] = useState(null);
+  const [deleteProject, setDeleteProject] = useState(null);
+
+  const handleRenameProject = useCallback((project) => {
+    setRenameProject(project);
+  }, []);
+
+  const navigate = useNavigate();
+
+  const handleDeleteProject = useCallback((project) => {
+    setDeleteProject(project);
+  }, []);
+
+  const handleDeleteProjectConfirm = useCallback(async () => {
+    if (!deleteProject || !remove) return;
+    try {
+      await remove(deleteProject.id);
+      // Если удалили текущий активный проект — навигация на /projects
+      if (deleteProject.id === projectId) {
+        navigate('/projects');
+      }
+    } catch {
+      // Ошибка обрабатывается внутри useProjects.remove
+    } finally {
+      setDeleteProject(null);
+    }
+  }, [deleteProject, remove, projectId, navigate]);
+
+  // Общий обработчик создания проекта.
+  // Вызывается из Sidebar и LibraryPage через одинаковый prop.
+  // После успешного создания: закрывает модалку, навигация в новый проект.
+  const handleCreateProject = useCallback(
+    async (projectName, sectionName) => {
+      const result = await create(projectName, sectionName);
+      if (result.success && result.data?.project) {
+        setCreateProjectOpened(false);
+        navigate(`/projects/${result.data.project.id}`);
+      }
+      return result;
+    },
+    [create, navigate],
+  );
 
   // ------------------------------------------------------------------
   // Сохранение и восстановление scroll position
@@ -114,6 +171,17 @@ export default function AppLayout({ children }) {
         sectionsLoading,
         sectionsError,
         sectionsRefresh,
+        renameProject,
+        setRenameProject,
+        deleteProject,
+        setDeleteProject,
+        handleRenameProject,
+        handleDeleteProject,
+        handleDeleteProjectConfirm,
+        onOpenCreateProject: openCreateProject,
+        projects,
+        projectsLoading,
+        handleCreateProject,
       }}
     >
       <Flex
@@ -132,6 +200,11 @@ export default function AppLayout({ children }) {
           onCreate={create}
           onUpdateName={updateName}
           onRemove={remove}
+          createProjectOpened={createProjectOpened}
+          onCreateProjectClose={() => setCreateProjectOpened(false)}
+          onOpenCreateProject={openCreateProject}
+          handleRenameProject={handleRenameProject}
+          handleDeleteProject={handleDeleteProject}
         />
 
         <Flex
@@ -152,6 +225,31 @@ export default function AppLayout({ children }) {
           </ScrollArea>
         </Flex>
       </Flex>
+
+      {/* Модальное окно создания проекта — на уровне Layout, доступно из любой страницы */}
+      <CreateProjectModal
+        opened={createProjectOpened}
+        onClose={() => setCreateProjectOpened(false)}
+        onCreate={handleCreateProject}
+      />
+
+      {/* Модальное окно переименования проекта — на уровне Layout */}
+      <RenameProjectModal
+        opened={!!renameProject}
+        onClose={() => setRenameProject(null)}
+        project={renameProject}
+        onUpdate={async (id, name) => updateName(id, name)}
+      />
+
+      {/* Модальное окно подтверждения удаления проекта — на уровне Layout */}
+      <DeleteConfirmModal
+        opened={!!deleteProject}
+        onClose={() => setDeleteProject(null)}
+        onConfirm={handleDeleteProjectConfirm}
+        loading={false}
+        title="Удалить проект?"
+        message="Проект, все его разделы и референсы внутри будут удалены без возможности восстановления."
+      />
     </LibraryContext.Provider>
   );
 }

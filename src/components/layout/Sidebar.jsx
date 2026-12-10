@@ -9,7 +9,6 @@ import {
   NavLink,
   Menu,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../app/AuthProvider';
 import useSections from '../../hooks/useSections';
@@ -20,7 +19,6 @@ import {
   Pencil,
   Trash2,
 } from 'lucide-react';
-import CreateProjectModal from '../projects/CreateProjectModal';
 import RenameProjectModal from '../projects/RenameProjectModal';
 import DeleteConfirmModal from '../references/DeleteConfirmModal';
 
@@ -52,6 +50,11 @@ export default function Sidebar({
   onCreate,
   onUpdateName,
   onRemove,
+  createProjectOpened,
+  onCreateProjectClose,
+  onOpenCreateProject,
+  handleRenameProject,
+  handleDeleteProject,
 }) {
   const { userId } = useAuth();
   const navigate = useNavigate();
@@ -63,35 +66,6 @@ export default function Sidebar({
   const { sections, loading: sectionsLoading, error: sectionsError, refresh: sectionsRefresh } =
     useSections(selectedProjectId, userId);
 
-  // Состояние модального окна создания проекта
-  const [createOpened, { open: openCreate, close: closeCreate }] = useDisclosure(false);
-
-  // Состояние переименования проекта
-  const [renameProject, setRenameProject] = useState(null);
-
-  // Состояние удаления проекта
-  const [removeProject, setRemoveProject] = useState(null);
-  const [removing, setRemoving] = useState(false);
-
-  // ------------------------------------------------------------------
-  // Обработка создания проекта
-  // ------------------------------------------------------------------
-
-  const handleCreate = useCallback(
-    async (projectName, sectionName) => {
-      const result = await onCreate(projectName, sectionName);
-      if (result.success) {
-        // Навигация произойдёт внутри CreateProjectModal через notifications
-        // Но здесь мы тоже можем навигировать:
-        if (result.data?.project) {
-          navigate(`/projects/${result.data.project.id}`);
-        }
-      }
-      return result;
-    },
-    [onCreate, navigate],
-  );
-
   // ------------------------------------------------------------------
   // Навигация
   // ------------------------------------------------------------------
@@ -102,51 +76,6 @@ export default function Sidebar({
     },
     [navigate],
   );
-
-  // ------------------------------------------------------------------
-  // Переименование проекта
-  // ------------------------------------------------------------------
-
-  const handleRenameOpen = useCallback((project) => {
-    setRenameProject(project);
-  }, []);
-
-  const handleRenameClose = useCallback(() => {
-    setRenameProject(null);
-  }, []);
-
-  // ------------------------------------------------------------------
-  // Удаление проекта
-  // ------------------------------------------------------------------
-
-  const handleRemoveOpen = useCallback((project) => {
-    setRemoveProject(project);
-  }, []);
-
-  const handleRemoveClose = useCallback(() => {
-    setRemoveProject(null);
-    setRemoving(false);
-  }, []);
-
-  const handleRemoveConfirm = useCallback(async () => {
-    if (!removeProject || !onRemove) return;
-
-    setRemoving(true);
-    try {
-      const result = await onRemove(removeProject.id);
-      if (result?.success) {
-        // Если удалили текущий активный проект — навигация на /projects
-        if (removeProject.id === selectedProjectId) {
-          navigate('/projects');
-        }
-      }
-    } catch {
-      // Ошибка обрабатывается внутри useProjects.remove
-    } finally {
-      setRemoving(false);
-      setRemoveProject(null);
-    }
-  }, [removeProject, onRemove, selectedProjectId, navigate]);
 
   // ------------------------------------------------------------------
   // Рендер контента
@@ -297,13 +226,39 @@ export default function Sidebar({
               alignSelf: 'flex-start',
               marginBottom: '4px',
               paddingLeft: '4px',
-              color: 'var(--ra-text-muted)',
+              color: 'var(--ra-accent-secondary)',
             }}
             title="Создать проект"
-            onClick={openCreate}
+            onClick={onOpenCreateProject}
           >
             <Plus size={16} />
           </ActionIcon>
+
+          {/* Пункт «Все проекты» — общий список проектов */}
+          {projects.length > 0 && (
+            <NavLink
+              label="Все проекты"
+              leftSection={<Folder size={16} />}
+              active={!selectedProjectId}
+              style={{
+                backgroundColor: !selectedProjectId
+                  ? 'var(--ra-accent-primary-subtle)'
+                  : 'transparent',
+                borderRadius: '6px',
+              }}
+              onClick={() => navigate('/projects')}
+              styles={{
+                label: {
+                  fontSize: '15px',
+                  fontWeight: 600,
+                  color: 'var(--ra-text-primary)',
+                  whiteSpace: 'normal',
+                  overflowWrap: 'break-word',
+                  height: 'auto',
+                },
+              }}
+            />
+          )}
 
           {projects.length === 0 ? (
             <Text c="textMuted" size="sm" style={{ padding: '8px 12px' }}>
@@ -353,7 +308,7 @@ export default function Sidebar({
                           leftSection={<Pencil size={14} />}
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleRenameOpen(project);
+                            handleRenameProject?.(project);
                           }}
                         >
                           Переименовать
@@ -363,7 +318,7 @@ export default function Sidebar({
                           color="var(--ra-error)"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleRemoveOpen(project);
+                            handleDeleteProject?.(project);
                           }}
                         >
                           Удалить
@@ -387,31 +342,6 @@ export default function Sidebar({
           )}
         </Flex>
       </ScrollArea>
-
-      {/* Модальное окно создания проекта */}
-      <CreateProjectModal
-        opened={createOpened}
-        onClose={closeCreate}
-        onCreate={handleCreate}
-      />
-
-      {/* Модальное окно переименования проекта */}
-      <RenameProjectModal
-        opened={!!renameProject}
-        onClose={handleRenameClose}
-        project={renameProject}
-        onUpdate={onUpdateName}
-      />
-
-      {/* Модальное окно подтверждения удаления проекта */}
-      <DeleteConfirmModal
-        opened={!!removeProject}
-        onClose={handleRemoveClose}
-        onConfirm={handleRemoveConfirm}
-        loading={removing}
-        title="Удалить проект?"
-        message="Проект, все его разделы и референсы внутри будут удалены без возможности восстановления."
-      />
     </Flex>
   );
 }
